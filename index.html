@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>İnteraktif Fen Bilimleri Testi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #334155; /* Slate-700 */
+            background-image: url('https://www.transparenttextures.com/patterns/crissxcross.png');
+        }
+        .chalkboard {
+            background-color: #1e293b; /* Slate-800 */
+            border: 10px solid #644536; /* Kahverengi çerçeve */
+            border-radius: 1rem;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4), inset 0 0 15px rgba(0,0,0,0.5);
+            color: #f1f5f9; /* Slate-100 */
+            padding: 2rem;
+            position: relative;
+        }
+        .option-btn {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .option-btn:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+        }
+        .feedback-toast {
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .star {
+            transition: transform 0.5s ease;
+        }
+        .star.animate {
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="quiz-container" class="w-full max-w-2xl">
+
+        <!-- Başlangıç Ekranı -->
+        <div id="start-screen" class="chalkboard text-center">
+            <h1 class="text-4xl font-bold text-cyan-300 mb-2">Fen Bilimleri Testine Hoş Geldin!</h1>
+            <p class="text-lg text-slate-300 mb-8">Bilgini test etmeye hazır mısın? 4 yanlış yapma hakkın var.</p>
+            <button id="start-btn" class="bg-emerald-500 text-white font-bold py-3 px-8 rounded-lg text-xl hover:bg-emerald-600 transition-colors shadow-lg">
+                Teste Başla!
+            </button>
+        </div>
+
+        <!-- Soru Ekranı -->
+        <div id="quiz-screen" class="chalkboard hidden">
+            <header class="flex justify-between items-center mb-6 pb-4 border-b border-slate-600">
+                <div id="question-counter" class="text-lg font-bold text-amber-300">Soru 1/12</div>
+                <div id="lives-container" class="flex space-x-1 text-2xl">
+                    <!-- Canlar buraya gelecek -->
+                </div>
+            </header>
+            <main>
+                <p id="question-text" class="text-2xl font-semibold mb-8 text-center min-h-[100px]"></p>
+                <div id="options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Seçenekler buraya gelecek -->
+                </div>
+            </main>
+        </div>
+
+        <!-- Sonuç Ekranı -->
+        <div id="result-screen" class="chalkboard hidden text-center">
+            <h2 id="result-title" class="text-4xl font-bold text-amber-300 mb-4">Test Bitti!</h2>
+            <div id="star-container" class="flex justify-center text-6xl my-6">
+                <!-- Yıldızlar buraya gelecek -->
+            </div>
+            <p id="score-text" class="text-2xl text-slate-200 mb-2"></p>
+            <p id="result-message" class="text-lg text-slate-300 mb-8"></p>
+            <button id="restart-btn" class="bg-cyan-500 text-white font-bold py-3 px-8 rounded-lg text-xl hover:bg-cyan-600 transition-colors shadow-lg">
+                Yeniden Başla
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Doğru/Yanlış Geri Bildirim Toast'ı -->
+    <div id="feedback-toast" class="fixed bottom-5 right-5 p-4 rounded-lg text-white font-bold shadow-2xl opacity-0 transform translate-y-10">
+        <!-- Mesaj buraya gelecek -->
+    </div>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+
+        const questionCounter = document.getElementById('question-counter');
+        const livesContainer = document.getElementById('lives-container');
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        
+        const starContainer = document.getElementById('star-container');
+        const resultTitle = document.getElementById('result-title');
+        const scoreText = document.getElementById('score-text');
+        const resultMessage = document.getElementById('result-message');
+        const feedbackToast = document.getElementById('feedback-toast');
+
+        const questions = [
+            { question: "Fosiller en çok hangi katmanda bulunur?", options: ["Manto", "Yer kabuğu (Kayaçlar)", "Dış çekirdek", "İç çekirdek"], answer: "Yer kabuğu (Kayaçlar)" },
+            { question: "Dünya'nın Güneş etrafında dolanması sonucu aşağıdaki olaylardan hangisi gerçekleşir?", options: ["Mevsimler oluşur.", "Gece ve gündüz oluşur.", "Bir gün tamamlanır.", "Ay'ın evreleri oluşur."], answer: "Mevsimler oluşur." },
+            { question: "Aşağıdakilerden hangisi dengeli beslenmenin en temel kuralıdır?", options: ["Sadece sevdiğimiz yiyecekleri yemek", "Bol bol tatlı tüketmek", "Her besin grubundan yeterli ve dengeli miktarda tüketmek", "Sadece sebze ve meyve yemek"], answer: "Her besin grubundan yeterli ve dengeli miktarda tüketmek" },
+            { question: "Aşağıdakilerden hangisi itme kuvvetine bir örnektir?", options: ["Alışveriş arabasını sürmek", "Ağaçtan elma koparmak", "Yerdeki bir topu kaldırmak", "Pencereyi açmak (kendine doğru)"], answer: "Alışveriş arabasını sürmek" },
+            { question: "Aşağıdaki maddelerden hangisi mıknatıs tarafından çekilmez?", options: ["Toplu iğne", "Demir ataş", "Çelik tencere", "Gümüş yüzük"], answer: "Gümüş yüzük" },
+            { question: "Bir sıvının hacmini ölçmek için hangi araç kullanılır?", options: ["Eşit kollu terazi", "Dereceli silindir (Beher)", "Cetvel", "Termometre"], answer: "Dereceli silindir (Beher)" },
+            { question: "Aşağıdakilerden hangisi bir karışıma örnektir?", options: ["Altın", "Şeker", "Çoban salatası", "Su"], answer: "Çoban salatası" },
+            { question: "Aşağıdakilerden hangisi ışık kirliliğinin olumsuz bir sonucudur?", options: ["Enerji tasarrufu sağlar.", "Gök cisimlerinin gözlemlenmesini zorlaştırır.", "Bitkilerin daha hızlı büyümesini sağlar.", "Güvenliği artırır."], answer: "Gök cisimlerinin gözlemlenmesini zorlaştırır." },
+            { question: "Aşağıdakilerden hangisi sesin şiddetini artırmaya yarayan bir teknolojik alettir?", options: ["Stetoskop", "Megafon", "Kulaklık", "Teleskop"], answer: "Megafon" },
+            { question: "Bilinçli bir tüketici, satın alacağı paketli bir gıda ürününün üzerinde ilk olarak neye dikkat etmelidir?", options: ["Reklamının güzelliğine", "Ambalajının rengine", "Fiyatının ucuzluğuna", "Üretim ve son tüketim tarihine"], answer: "Üretim ve son tüketim tarihine" },
+            { question: "Aşağıdakilerden hangisi geri dönüştürülebilen bir atıktır?", options: ["Kırık tabak", "Pil", "Elma çöpü", "Islak mendil"], answer: "Pil" },
+            { question: "Basit bir elektrik devresinde, devrenin elektrik enerjisi kaynağı nedir?", options: ["Pil (Güç kaynağı)", "Ampul", "Anahtar", "Duy"], answer: "Pil (Güç kaynağı)" }
+        ];
+
+        let currentQuestionIndex;
+        let score;
+        let lives;
+        const optionColors = ['bg-sky-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500'];
+
+        function startQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            lives = 4;
+            startScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            updateLives();
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const question = questions[currentQuestionIndex];
+            questionCounter.textContent = `Soru ${currentQuestionIndex + 1}/${questions.length}`;
+            questionText.textContent = question.question;
+            optionsContainer.innerHTML = '';
+            
+            question.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.classList.add('option-btn', 'w-full', 'text-left', 'p-4', 'rounded-lg', 'font-semibold', 'text-white', 'shadow-md', optionColors[index]);
+                button.onclick = () => selectAnswer(option, button);
+                optionsContainer.appendChild(button);
+            });
+        }
+
+        function selectAnswer(selectedOption, btn) {
+            // Butonları pasif yap
+            Array.from(optionsContainer.children).forEach(button => button.disabled = true);
+
+            const correctOption = questions[currentQuestionIndex].answer;
+            if (selectedOption === correctOption) {
+                score++;
+                btn.classList.add('ring-4', 'ring-green-400');
+                showFeedback(true);
+            } else {
+                lives--;
+                btn.classList.add('ring-4', 'ring-red-500');
+                // Doğru cevabı göster
+                Array.from(optionsContainer.children).forEach(button => {
+                    if (button.textContent === correctOption) {
+                        button.classList.add('ring-4', 'ring-green-400');
+                    }
+                });
+                showFeedback(false);
+                updateLives();
+            }
+
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < questions.length && lives > 0) {
+                    showQuestion();
+                } else {
+                    endQuiz();
+                }
+            }, 2000); // 2 saniye bekle ve geç
+        }
+
+        function updateLives() {
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < 4; i++) {
+                const heart = document.createElement('span');
+                heart.textContent = '❤️';
+                if (i >= lives) {
+                    heart.style.filter = 'grayscale(100%)';
+                }
+                livesContainer.appendChild(heart);
+            }
+        }
+        
+        function showFeedback(isCorrect) {
+            if (isCorrect) {
+                feedbackToast.textContent = "Harika! Doğru Cevap!";
+                feedbackToast.className = 'feedback-toast fixed bottom-5 right-5 p-4 rounded-lg text-white font-bold shadow-2xl bg-green-500';
+            } else {
+                feedbackToast.textContent = "Oops! Yanlış Cevap!";
+                feedbackToast.className = 'feedback-toast fixed bottom-5 right-5 p-4 rounded-lg text-white font-bold shadow-2xl bg-red-500';
+            }
+            feedbackToast.classList.remove('opacity-0', 'translate-y-10');
+            
+            setTimeout(() => {
+                feedbackToast.classList.add('opacity-0', 'translate-y-10');
+            }, 1500);
+        }
+
+        function endQuiz() {
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.remove('hidden');
+
+            let stars = 0;
+            let message = "";
+
+            if (score >= 11) {
+                stars = 3;
+                message = "Mükemmel bir iş çıkardın, sen bir fen bilimleri uzmanısın!";
+                resultTitle.textContent = "Şampiyon!";
+            } else if (score >= 8) {
+                stars = 2;
+                message = "Çok iyi! Neredeyse hepsi doğruydu.";
+                resultTitle.textContent = "Harika Sonuç!";
+            } else if (score >= 5) {
+                stars = 1;
+                message = "İyi deneme! Biraz daha tekrarla daha da iyi olabilirsin.";
+                resultTitle.textContent = "Test Bitti!";
+            } else {
+                stars = 0;
+                message = "Üzülme, tekrar denemek en iyi öğrenme yoludur!";
+                resultTitle.textContent = "Tekrar Dene!";
+            }
+            
+            if (lives === 0 && score < 12) {
+                 message = "Canların bitti! Ama pes etmek yok, tekrar dene!";
+            }
+
+            scoreText.textContent = `Skorun: ${score}/${questions.length}`;
+            resultMessage.textContent = message;
+
+            starContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const star = document.createElement('span');
+                star.textContent = '⭐';
+                star.classList.add('star');
+                if (i >= stars) {
+                    star.style.filter = 'grayscale(100%)';
+                }
+                starContainer.appendChild(star);
+            }
+            
+            // Yıldız animasyonu
+            setTimeout(() => {
+                document.querySelectorAll('#star-container .star').forEach((star, index) => {
+                    if (index < stars) {
+                        setTimeout(() => star.classList.add('animate'), index * 300);
+                    }
+                });
+            }, 300);
+        }
+
+        startBtn.addEventListener('click', startQuiz);
+        restartBtn.addEventListener('click', startQuiz);
+
+    </script>
+</body>
+</html>
